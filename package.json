@@ -1,0 +1,18 @@
+{
+  "name": "node-streams-lab",
+  "version": "1.0.0",
+  "description": "Практическая работа №4.1: Node.js Streams, HTTP Range и потоковая архивация",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "benchmark": "node benchmark.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "archiver": "^7.0.1",
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.9"
+  }
+}
