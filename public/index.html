@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Медиа- и файловый шлюз</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f3f5f9;color:#202938;font:16px/1.5 Arial,sans-serif}
+    main{max-width:900px;margin:36px auto;padding:0 18px}.panel{background:#fff;border:1px solid #e3e7ef;border-radius:14px;padding:22px;margin:18px 0;box-shadow:0 5px 18px #1720330a}
+    h1{font-size:30px;margin-bottom:8px}h2{font-size:21px;margin-top:0}.muted{color:#697586}.item{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #edf0f4}
+    .item:last-child{border:0}input[type=checkbox]{width:17px;height:17px}button{border:0;border-radius:8px;background:#2859c5;color:#fff;padding:11px 18px;font-weight:600;cursor:pointer}
+    button:hover{background:#1d469e}video,audio{width:100%;margin-top:14px}#status{color:#b42318}.size{margin-left:auto;color:#697586;font-size:14px}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Медиа- и файловый шлюз</h1>
+  <p class="muted">Потоковое воспроизведение медиа и создание ZIP-архива без временных файлов.</p>
+
+  <section class="panel">
+    <h2>Медиаплеер</h2>
+    <div id="mediaList" class="muted">Загрузка списка медиафайлов…</div>
+    <video id="player" controls hidden></video>
+    <audio id="audio" controls hidden></audio>
+  </section>
+
+  <section class="panel">
+    <h2>Скачать файлы архивом</h2>
+    <form method="GET" action="/api/archive" id="archiveForm">
+      <div id="fileList" class="muted">Загрузка списка файлов…</div>
+      <p><button type="submit">Скачать ZIP</button></p>
+    </form>
+    <p id="status" role="status"></p>
+  </section>
+</main>
+<script>
+  const formatSize = bytes => bytes < 1024*1024
+    ? (bytes/1024).toFixed(1) + ' КБ' : (bytes/1024/1024).toFixed(2) + ' МБ';
+
+  async function loadMedia() {
+    const container = document.getElementById('mediaList');
+    try {
+      const response = await fetch('/api/media');
+      if (!response.ok) throw new Error('Не удалось получить список');
+      const files = await response.json();
+      if (!files.length) { container.textContent = 'В папке media пока нет медиафайлов. Добавьте .mp4, .webm или .mp3.'; return; }
+      container.innerHTML = '';
+      files.forEach(file => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'Воспроизвести: ' + file.name;
+        button.style.margin = '5px 8px 5px 0';
+        button.addEventListener('click', () => {
+          const isAudio = /\.(mp3|ogg|wav)$/i.test(file.name);
+          const video = document.getElementById('player');
+          const audio = document.getElementById('audio');
+          video.hidden = isAudio; audio.hidden = !isAudio;
+          const player = isAudio ? audio : video;
+          const other = isAudio ? video : audio;
+          other.pause(); other.removeAttribute('src'); other.load();
+          player.src = '/api/stream/' + encodeURIComponent(file.name);
+          player.load(); player.play().catch(() => {});
+        });
+        container.appendChild(button);
+      });
+    } catch (error) { container.textContent = error.message; }
+  }
+
+  async function loadFiles() {
+    const container = document.getElementById('fileList');
+    try {
+      const response = await fetch('/api/files');
+      if (!response.ok) throw new Error('Не удалось получить список файлов');
+      const files = await response.json();
+      container.innerHTML = '';
+      if (!files.length) { container.textContent = 'Папка files пуста.'; return; }
+      files.forEach(file => {
+        const label = document.createElement('label');
+        label.className = 'item';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox'; checkbox.name = 'files'; checkbox.value = file.name;
+        const name = document.createElement('span'); name.textContent = file.name;
+        const size = document.createElement('span'); size.className = 'size'; size.textContent = formatSize(file.size);
+        label.append(checkbox, name, size); container.appendChild(label);
+      });
+    } catch (error) { container.textContent = error.message; }
+  }
+
+  document.getElementById('archiveForm').addEventListener('submit', event => {
+    const checked = document.querySelectorAll('input[name="files"]:checked');
+    if (!checked.length) {
+      event.preventDefault();
+      document.getElementById('status').textContent = 'Выберите хотя бы один файл.';
+    } else {
+      document.getElementById('status').textContent = 'Архив формируется и будет скачан автоматически.';
+    }
+  });
+
+  loadMedia();
+  loadFiles();
+</script>
+</body>
+</html>
